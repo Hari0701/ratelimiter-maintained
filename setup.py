@@ -1,53 +1,35 @@
 # Original work Copyright 2013 Arnaud Porterie
 # Modified work Copyright 2015 Frazer McLean
+# Modified in ratelimiter-maintained
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#   http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# Licensed under the Apache License, Version 2.0. See LICENSE.
 
 import re
 from setuptools import setup
 
-FILE = 'ratelimiter/__init__.py'
-init_data = open(FILE).read()
+with open('ratelimiter/__init__.py') as f:
+    metadata = dict(re.findall("__([a-z]+)__ = '([^']+)'", f.read()))
 
-metadata = dict(re.findall("__([a-z]+)__ = '([^']+)'", init_data))
-
-AUTHOR_EMAIL = metadata['author']
-VERSION = metadata['version']
-LICENSE = metadata['license']
-DESCRIPTION = metadata['description']
-
-AUTHOR, EMAIL = re.match(r'(.*) <(.*)>', AUTHOR_EMAIL).groups()
-
-extras_require = dict()
-
-extras_require['test'] = {
-    'pytest>=3.0',
-}
-
-extras_require['test:python_version>="3.5"'] = {'pytest-asyncio'}
+with open('README.md', encoding='utf-8') as f:
+    long_description = f.read()
 
 setup(
-    name='ratelimiter',
-    version=VERSION,
-    description=DESCRIPTION,
-    long_description=open('README.rst').read(),
-    author=AUTHOR,
-    author_email=EMAIL,
-    url='https://github.com/RazerM/ratelimiter',
+    name='ratelimiter-maintained',
+    version=metadata['version'],
+    description='Drop-in replacement for ratelimiter that works on Python 3.11 to 3.14 '
+                '(fixes "asyncio has no attribute coroutine")',
+    long_description=long_description,
+    long_description_content_type='text/markdown',
+    keywords='ratelimiter rate-limiter rate-limit throttle asyncio python3.14 asyncio-coroutine',
+    author='Frazer McLean',
+    maintainer='Hariharan A T',
+    maintainer_email='hari07.at@gmail.com',
+    url='https://github.com/Hari0701/ratelimiter-maintained',
+    license='Apache-2.0',
     packages=['ratelimiter'],
+    python_requires='>=3.8',
     classifiers=[
         'Development Status :: 5 - Production/Stable',
-        'License :: OSI Approved :: Apache Software License',
-    ],
-    license=LICENSE,
-    extras_require=extras_require)
+        'Programming Language :: Python :: 3 :: Only',
+    ] + ['Programming Language :: Python :: 3.%d' % v for v in range(8, 15)],
+)
