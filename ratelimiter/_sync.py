@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 
+# Modified in ratelimiter-maintained: a call is counted when it starts, so
+# slow calls are not delayed and concurrent calls cannot pass the limit.
+
 import time
 import functools
 import threading
@@ -29,10 +32,6 @@ class RateLimiter(object):
         self.max_calls = max_calls
         self.callback = callback
         self._lock = threading.Lock()
-        self._alock = None
-
-        # Lock to protect creation of self._alock
-        self._init_lock = threading.Lock()
 
     def __call__(self, f):
         """The __call__ function allows the RateLimiter object to be used as a
@@ -44,32 +43,31 @@ class RateLimiter(object):
                 return f(*args, **kwargs)
         return wrapped
 
-    def __enter__(self):
+    def _try_acquire(self):
+        """Record a call starting now and return None, or return the number of
+        seconds to wait before trying again.
+        """
         with self._lock:
-            # We want to ensure that no more than max_calls were run in the allowed
-            # period. For this, we store the last timestamps of each call and run
-            # the rate verification upon each __enter__ call.
-            if len(self.calls) >= self.max_calls:
-                until = time.time() + self.period - self._timespan
-                if self.callback:
-                    t = threading.Thread(target=self.callback, args=(until,))
-                    t.daemon = True
-                    t.start()
-                sleeptime = until - time.time()
-                if sleeptime > 0:
-                    time.sleep(sleeptime)
-            return self
+            now = time.monotonic()
+            # Forget the calls that have left the sliding window.
+            while self.calls and now - self.calls[0] >= self.period:
+                self.calls.popleft()
+            if len(self.calls) < self.max_calls:
+                self.calls.append(now)
+                return None
+            return self.calls[0] + self.period - now
+
+    def __enter__(self):
+        wait = self._try_acquire()
+        if wait is not None and self.callback:
+            t = threading.Thread(target=self.callback, args=(time.time() + wait,))
+            t.daemon = True
+            t.start()
+        # The lock is not held while sleeping
+        while wait is not None:
+            time.sleep(max(wait, 0))
+            wait = self._try_acquire()
+        return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        with self._lock:
-            # Store the last operation timestamp.
-            self.calls.append(time.time())
-
-            # Pop the timestamp list front (ie: the older calls) until the sum goes
-            # back below the period. This is our 'sliding period' window.
-            while self._timespan >= self.period:
-                self.calls.popleft()
-
-    @property
-    def _timespan(self):
-        return self.calls[-1] - self.calls[0]
+        pass
