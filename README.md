@@ -1,6 +1,6 @@
 # ratelimiter-maintained
 
-A drop-in replacement for [ratelimiter](https://github.com/RazerM/ratelimiter) that works on current Python.
+A replacement, with the same API, for [ratelimiter](https://github.com/RazerM/ratelimiter) that works on current Python.
 
 ratelimiter 1.2.0 fails on import on Python 3.11+ with `AttributeError: module 'asyncio' has no attribute 'coroutine'`. This doesn't.
 
@@ -32,16 +32,22 @@ An optional `callback(until)` is called when a call has to wait. With `async wit
 
 ## How the limit is counted
 
-The behaviour is the same as the original:
+At most `max_calls` calls **start** within any `period` seconds. This holds for threads and asyncio tasks sharing one limiter. A call that is cancelled while waiting does not count.
 
-- A call is recorded when it **finishes**, so the time your code takes is added to the wait. Slow calls run less often than the limit allows.
-- Calls that are running at the same time are not counted until they finish, so several threads can go past the limit together.
+This differs from ratelimiter 1.2.0, which counted a call when it finished. There, slow calls waited longer than needed, and calls running at the same time could go past the limit. If you depend on that timing, install `ratelimiter-maintained==1.2.1`.
 
-If either matters to you, use a different rate limiter.
+Waiting calls are not served in any guaranteed order.
 
 Packages that depend on `ratelimiter` will still install the original. Both use the same `ratelimiter` folder, so keep only one.
 
 ## What changed
+
+2.0.0
+
+- Calls are counted when they start, not when they finish.
+- Calls running at the same time can no longer exceed the limit.
+
+1.2.1
 
 - Fixed the import and `async with` on current Python.
 - Requires Python 3.8 or newer. Tested on 3.8 to 3.14.
